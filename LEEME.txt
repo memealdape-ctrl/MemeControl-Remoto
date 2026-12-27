@@ -1,0 +1,107 @@
+MemeControl Remoto 1.5 - tu laptop Ubuntu en tu Android, por WiFi local
+======================================================================
+Ligero: servidor Python solo biblioteca estandar, video MJPEG a 640-1280px,
+sin nube, sin cuentas, sin internet. Solo tu red local.
+
+EN LA LAPTOP (Ubuntu), UNA SOLA VEZ:
+  bash MemeControl-Ubuntu.sh
+  - Instala lo que falte (ffmpeg, xdotool/ydotool, capturadores).
+  - Deja icono "MemeControl" en Aplicaciones y en el Escritorio.
+  - Crea el servicio automatico "memecontrol" (systemd de usuario):
+    * Tu PIN propio: primer uso lo creas desde el telefono; se guarda como hash.
+    * Arranca solo al prender la lap (linger activado), espera a que
+      aparezca el escritorio y empieza a servir.
+    * Se reinicia solo si se cae (Restart=always).
+    * Corre en segundo plano, independiente: PUEDES CERRAR LA TERMINAL
+      y sigue abierto. Ya no hay que abrir nada cada vez.
+  - Abre el firewall local (ufw 8765/tcp y 8766/udp) si existe.
+
+COMANDOS DEL SERVICIO (en la laptop):
+  Ver estado:        systemctl --user status memecontrol
+  Detener:           systemctl --user stop memecontrol
+  Arrancar:          systemctl --user start memecontrol
+  Reiniciar:         systemctl --user restart memecontrol
+  Ver registros:     journalctl --user -u memecontrol -f
+  Quitar arranque:   systemctl --user disable --now memecontrol
+
+EN EL CELULAR:
+  1. Instala memecontrol.apk (1.5, instala encima de la 1.4).
+  2. Mismo WiFi que la laptop.
+  3. Toca "Buscar mi laptop en la red" o escribe su IP (puerto 8765).
+  4. Escribe tu PIN (primer uso: el que quieras crear) y toca Conectar.
+  La app RECUERDA IP, puerto y calidad. El PIN NO se guarda en disco:
+  se pide solo al abrir la app; mientras siga abierta, salir/reconectar
+  o cambiar la calidad NO lo vuelve a pedir. Al cerrarla y reabrirla,
+  lo pide otra vez.
+
+CONTROL:
+  - Toque = click. Arrastrar = arrastrar. Presion larga = click derecho.
+  - Dos dedos = zoom. "Modo: Mover vista" para mover la imagen ampliada.
+  - Controles repartidos en los dos costados, en barras delgaditas:
+    teclado, click derecho, rueda, calidad, Esc, Tab, Enter, Ctrl+C/V,
+    Alt+Tab, Super, flechas, salir.
+  - Teclado AUTOMATICO (1.4): al tocar un campo de texto en la lap
+    (buscador, formulario, editor, terminal), el teclado del celular se
+    abre solo. Se detecta por el cursor I-beam en X11 y/o por el foco
+    editable de accesibilidad (AT-SPI) si esta disponible. Tocar botones,
+    iconos o arrastrar ventanas NO lo abre. Si en tu sesion no se puede
+    detectar (p. ej. Wayland sin AT-SPI), la app avisa una vez y queda
+    el boton "Teclado" del costado izquierdo, como antes.
+  - Teclado: escribes, tocas "Enviar" (o la tecla enviar del teclado),
+    el texto se teclea en la lap, el campo se borra y el teclado se
+    cierra solo para ver la pantalla completa.
+  - Boton "Calidad" en el costado izquierdo: cambia BAJA/MEDIA/ALTA
+    al momento, sin salir ni volver a pedir el PIN.
+  - Calidad BAJA gasta menos RAM y datos; MEDIA es la recomendada.
+
+X11 vs WAYLAND (honesto):
+  - X11 ("Ubuntu on Xorg" al iniciar sesion): lo mejor. Captura continua con
+    ffmpeg y control total con xdotool, rapido y ligero.
+  - Wayland (Ubuntu normal): captura por fotos (gnome-screenshot en GNOME,
+    grim en otros) a maximo 6 fps y control con ydotool. El instalador da el
+    permiso uinput; si el control no responde, cierra sesion y vuelve a
+    entrar una vez. En GNOME puede parpadear al capturar: es limitacion de
+    Wayland, no de la app. Si quieres fluidez total, entra con "Ubuntu on Xorg".
+
+PANTALLA SUSPENDIDA / CONTRASENA DE ENTRADA (1.3):
+  - Si la pantalla esta apagada/suspendida o con salvapantallas, al
+    conectar con el PIN correcto se ENCIENDE sola (DPMS + despertar
+    salvapantallas) y mientras estes conectado no se vuelve a dormir
+    (inhibidor de suspension + re-despertar cada 20 s).
+  - Si tu sesion esta BLOQUEADA (bloqueo de pantalla de MATE/GNOME),
+    veras la pantalla de bloqueo en el cel y puedes teclear tu
+    contrasena con el teclado de la app y Enter para entrar.
+  - LIMITACION HONESTA: si la lap se acaba de prender/reiniciar y nadie
+    ha iniciado sesion, la pantalla de entrada (LightDM) pertenece a
+    otro usuario: MemeControl no la puede ver ni teclear ahi.
+    Solucion opcional:  bash MemeControl-Ubuntu.sh --autologin
+    Eso hace que tu sesion entre sola al prender (quien prenda la lap
+    entra a tu sesion, ojo) y ya conectado puedes bloquearla; desde el
+    cel la despiertas y tecleas tu contrasena. Para quitarlo:
+    sudo rm /etc/lightdm/lightdm.conf.d/50-memecontrol-autologin.conf
+  - "Suspender" de la lap completa (suspend to RAM) es otra cosa: si la
+    lap duerme entera, no hay red ni servidor que responda; eso solo se
+    despierta tocandola o con Wake-on-LAN por cable.
+
+SEGURIDAD:
+  - PIN propio creado desde el telefono, guardado como hash local. 8 PIN malos bloquean esa IP 1 minuto.
+  - Es HTTP en tu red local: no abras el puerto 8765 a internet ni lo
+    redirijas en el modem. Quien tenga tu WiFi y el PIN controla la laptop.
+
+ARCHIVOS:
+  MemeControl-Ubuntu.sh  instalador de un archivo (trae el servidor dentro)
+  memecontrol.py         el servidor Python suelto, por si quieres verlo/correrlo
+  memecontrol.apk        app Android 1.4 (com.jose.memecontrol)
+  LEEME.txt              esto
+
+FIREWALL (el instalador los corre solo; si algo no conecta, a mano):
+  sudo ufw allow 8765/tcp
+  sudo ufw allow 8766/udp
+
+PIN DESDE EL TELEFONO (1.5):
+  - Primer uso: en la app escribe el PIN que quieras (4 a 12 digitos)
+    y toca Conectar. Queda creado en tu laptop, guardado como hash en
+    ~/.config/memecontrol/pin.hash (nunca en claro, nunca se sube).
+    Hazlo en tu WiFi de casa apenas instales.
+  - Cambiarlo: boton "Cambiar PIN" en la app, pide el actual.
+  - Si ya tenias PIN, al actualizar se conserva sin cambiar.
